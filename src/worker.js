@@ -2,6 +2,7 @@
 // Rates finished games automatically: consumes game.completed, analyses the replay, applies the MMR
 // change once per (game, player) and drops the gameserver profile cache so the new MMR is visible.
 const amqp = require('amqplib');
+const http = require('node:http');
 const {createClient} = require('redis');
 const {analyzeReplay} = require('./analyze');
 const {connect, CREATE_ANALYTICS_TABLE, loadReplay, saveAnalysis} = require('./store');
@@ -76,11 +77,21 @@ async function start() {
         }
     });
 
+    const health = http.createServer((request, response) => {
+        if (request.url !== '/health') {
+            response.writeHead(404).end();
+            return;
+        }
+        response.writeHead(200, {'Content-Type': 'text/plain'}).end('ok');
+    });
+    health.listen(Number(env.WORKER_HEALTH_PORT || 9101), '0.0.0.0');
+
     const shutdown = async signal => {
         if (stopping) return;
         stopping = true;
         logger.info({signal}, 'Shutting down');
         try {
+            health.close();
             await channel.close();
             await connection.close();
             await redis.quit();
