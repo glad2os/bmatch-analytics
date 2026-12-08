@@ -18,6 +18,7 @@ const redisConfig = {url: `redis://${env.REDIS_HOST || 'localhost'}:${env.REDIS_
 
 const EXCHANGE = 'game_events';
 const QUEUE = 'analytics_game_completed';
+const DLQ = `${QUEUE}.dlq`;
 
 let stopping = false;
 
@@ -33,7 +34,12 @@ async function start() {
         `amqp://${rabbitConfig.user}:${rabbitConfig.pass}@${rabbitConfig.host}:${rabbitConfig.port}`);
     const channel = await connection.createChannel();
     await channel.assertExchange(EXCHANGE, 'topic', {durable: true});
-    await channel.assertQueue(QUEUE, {durable: true});
+    await channel.assertQueue(DLQ, {durable: true});
+    await channel.assertQueue(QUEUE, {
+        durable: true,
+        // A message that fails on its retry is parked here instead of being dropped.
+        arguments: {'x-dead-letter-exchange': '', 'x-dead-letter-routing-key': DLQ}
+    });
     await channel.bindQueue(QUEUE, EXCHANGE, 'game.completed');
     await channel.prefetch(1);
 
@@ -65,7 +71,7 @@ async function start() {
             channel.ack(message);
         } catch (error) {
             logger.error({err: error, gameUUID}, 'Rating failed');
-            // One retry for transient failures, then park the message so the queue keeps moving.
+            // One retry for transient failures, then the dead-letter queue keeps it for a manual replay.
             channel.nack(message, false, !message.fields.redelivered);
         }
     });

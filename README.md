@@ -81,3 +81,18 @@ conf  = min(1, попытки / 12)                          короткая п
 `game_analytics (game_uuid, player_id, username, metrics jsonb, performance, mmr_before, mmr_delta,
 rated, model_version, computed_at, applied_at)`, первичный ключ `(game_uuid, player_id)`. Сервис
 создаёт таблицу сам при первом запуске.
+
+## Очередь и повторная обработка
+
+Gameserver объявляет `analytics_game_completed` и её DLQ до первого запуска воркера, поэтому партии,
+завершённые при выключенном воркере, не теряются. Сообщение, упавшее дважды, попадает в
+`analytics_game_completed.dlq` (durable). Посмотреть её можно в RabbitMQ UI или:
+
+```sh
+docker compose exec rabbitmq rabbitmqadmin get queue=analytics_game_completed.dlq count=10
+```
+
+Чтобы переиграть, опубликуйте содержимое сообщения обратно в exchange `game_events` с routing key
+`game.completed`, либо исправьте причину и перезапустите воркер после возврата сообщения в основную
+очередь. Очередь создана без DLX в ранних сборках — если `assertQueue` ругается на аргументы, удалите
+её в RabbitMQ UI и перезапустите gameserver/воркер.
