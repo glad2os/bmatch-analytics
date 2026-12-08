@@ -4,18 +4,25 @@
 gameserver после завершённой игры, и для каждого живого игрока считает пять метрик и предложение по
 изменению MMR. Запускается вручную.
 
-## Запуск
+## Автоматический режим
+
+В стеке постоянно работает `analytics-worker`: он читает событие `game.completed` из RabbitMQ,
+находит реплей, применяет анализ как `--apply`, удаляет `gameserver:user:<id>` из Redis и тем самым
+сразу показывает новый MMR. Debug-игры не рейтингуются. Воркер повторяет сообщение один раз при
+ошибке и затем откладывает его; такую игру можно разобрать вручную.
+
+## Запуск вручную
 
 Из `bmatch-deployment`:
 
 ```bash
-docker compose run --rm analytics list                 # последние партии: uuid, игроки, разобрана ли
-docker compose run --rm analytics <game_uuid>          # посчитать и показать, ничего не пишет
-docker compose run --rm analytics <game_uuid> --save   # сохранить результат в game_analytics
-docker compose run --rm analytics <game_uuid> --apply  # сохранить и прибавить изменение к users.mmr
+docker compose run --rm analytics src/cli.js list                 # последние партии: uuid, игроки, разобрана ли
+docker compose run --rm analytics src/cli.js <game_uuid>          # посчитать и показать, ничего не пишет
+docker compose run --rm analytics src/cli.js <game_uuid> --save   # сохранить результат в game_analytics
+docker compose run --rm analytics src/cli.js <game_uuid> --apply  # сохранить и прибавить изменение к users.mmr
 ```
 
-Флаг `--json` выводит машиночитаемый результат. `--include-autoplay` засчитывает игроку ходы,
+флаг `--json` выводит машиночитаемый результат. `--include-autoplay` засчитывает игроку ходы,
 сделанные автоматически после `debug end`, — чтобы проверить весь путь до профиля на debug-игре.
 Такой результат помечается как debug и autoplay и никогда не меняет MMR. `--apply` для каждой пары (игра, игрок) срабатывает
 один раз: уже применённая строка не пересчитывается и MMR второй раз не меняется. Gameserver держит
@@ -74,3 +81,18 @@ conf  = min(1, попытки / 12)                          короткая п
 `game_analytics (game_uuid, player_id, username, metrics jsonb, performance, mmr_before, mmr_delta,
 rated, model_version, computed_at, applied_at)`, первичный ключ `(game_uuid, player_id)`. Сервис
 создаёт таблицу сам при первом запуске.
+
+## Очередь и повторная обработка
+
+Gameserver объявляет `analytics_game_completed` и её DLQ до первого запуска воркера, поэтому партии,
+завершённые при выключенном воркере, не теряются. Сообщение, упавшее дважды, попадает в
+`analytics_game_completed.dlq` (durable). Посмотреть её можно в RabbitMQ UI или:
+
+```sh
+docker compose exec rabbitmq rabbitmqadmin get queue=analytics_game_completed.dlq count=10
+```
+
+Чтобы переиграть, опубликуйте содержимое сообщения обратно в exchange `game_events` с routing key
+`game.completed`, либо исправьте причину и перезапустите воркер после возврата сообщения в основную
+очередь. Очередь создана без DLX в ранних сборках — если `assertQueue` ругается на аргументы, удалите
+её в RabbitMQ UI и перезапустите gameserver/воркер.
