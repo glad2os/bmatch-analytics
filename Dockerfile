@@ -16,5 +16,5 @@ COPY --chown=node:node src ./src
 
 USER node
 
-# A one-shot tool: docker compose run --rm analytics <game_uuid> [--save|--apply]
-ENTRYPOINT ["node", "src/cli.js"]
+# Manual runs: docker compose run --rm analytics src/cli.js <game_uuid> [--save|--apply]
+ENTRYPOINT ["node"]
