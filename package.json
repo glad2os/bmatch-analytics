@@ -14,7 +14,7 @@
     "test": "node --test"
   },
   "dependencies": {
-    "amqplib": "^0.10.9",
+    "amqplib": "^2.4.3",
     "pg": "^8.23.1",
     "pino": "^9.14.0",
     "redis": "^4.7.1"
