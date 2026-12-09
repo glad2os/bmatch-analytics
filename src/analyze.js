@@ -11,8 +11,10 @@ function analyzeReplay(replay, {includeAutoplay = false} = {}) {
         const metrics = playerMetrics(own);
         const played = metrics.accuracy.attempts + metrics.accuracy.timeouts;
         const left = !!player.left;
+        // An unverified address (new accounts must confirm it) can play, but the game is not rated.
+        const unverified = player.emailVerified === false;
         // Debug games are not rated; nor is someone who never made a move.
-        const rated = !replay.debug && played > 0;
+        const rated = !replay.debug && !unverified && played > 0;
         let mmr = mmrChange({metrics, mmr: player.mmr, attempts: played, rated});
         // Leaving early must not shrink a loss: a leaver's negative change counts at full confidence.
         if (left && rated && mmr.delta < 0) mmr = {...mmrChange({metrics, mmr: player.mmr, attempts: Infinity, rated}), leftEarly: true};
@@ -21,6 +23,7 @@ function analyzeReplay(replay, {includeAutoplay = false} = {}) {
             username: player.username,
             mmrBefore: player.mmr ?? null,
             left,
+            unverified,
             attempts: played,
             metrics,
             mmr,

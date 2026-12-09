@@ -19,7 +19,7 @@ function printReport(analysis) {
     if (!analysis.players.length) console.log('  no human players');
     for (const player of analysis.players) {
         const m = player.metrics;
-        console.log(`\n  ${player.username} (#${player.id})${player.left ? ' [left early]' : ''}  mmr ${fmt(player.mmrBefore)}, ${player.attempts} attempts`);
+        console.log(`\n  ${player.username} (#${player.id})${player.left ? ' [left early]' : ''}${player.unverified ? ' [email not confirmed: not rated]' : ''}  mmr ${fmt(player.mmrBefore)}, ${player.attempts} attempts`);
         console.log(`    Memory       ${fmt(m.memory.score).padEnd(6)} recalled ${m.memory.recalled}/${m.memory.chances}, mean age ${fmt(m.memory.meanRecalledAge)} opens, longest ${fmt(m.memory.longestRecalledAge)}`);
         console.log(`    Accuracy     ${fmt(m.accuracy.score).padEnd(6)} ${m.accuracy.matches}/${m.accuracy.attempts} pairs (hit rate ${fmt(m.accuracy.hitRate)}), lucky ${m.accuracy.luckyMatches}, wasted probes ${m.accuracy.wastedProbes}, timeouts ${m.accuracy.timeouts}`);
         console.log(`    Speed        ${fmt(m.speed.score).padEnd(6)} median ${fmt(m.speed.medianSeconds)} s (1st pick ${fmt(m.speed.medianFirstPickSeconds)} s, 2nd ${fmt(m.speed.medianSecondPickSeconds)} s)`);

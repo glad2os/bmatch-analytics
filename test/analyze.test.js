@@ -134,6 +134,33 @@ test('a leaver is analysed up to leaving and a loss counts at full weight', () =
     assert.equal(other.metrics.memory.score, 1);
 });
 
+test('an unverified account plays but its game is not rated', () => {
+    const unverified = {...HUMAN, emailVerified: false};
+    const analysis = analyzeReplay(game([
+        turn(BOT), pick(BOT, 0, 2),
+        turn(unverified), pick(unverified, 1, 5), pick(unverified, 3, 2),
+    ], {players: [unverified, BOT]}));
+    const player = human(analysis);
+    assert.equal(player.unverified, true);
+    assert.equal(player.attempts, 2);
+    assert.equal(player.mmr.rated, false);
+    assert.equal(player.mmr.delta, 0);
+    assert.equal(typeof player.mmr.unratedDelta, 'number');
+});
+
+test('a seat taken by a bot after repeated timeouts is rated like a leaver', () => {
+    const absent = {...HUMAN, left: true};
+    const analysis = analyzeReplay(game([
+        turn(BOT), pick(BOT, 0, 2),              // bot reveals the mate of bubble 1
+        turn(absent), pick(absent, 1, 5),        // the player ignores it
+    ], {players: [absent, BOT]}));
+    const player = human(analysis);
+    assert.equal(player.left, true);
+    assert.equal(player.attempts, 1);
+    assert.ok(player.mmr.delta < 0);
+    assert.equal(player.mmr.confidence, 1);
+});
+
 test('MMR follows performance relative to the rating, not the result', () => {
     const strong = {memory: {score: 0.9}, accuracy: {score: 0.9}, speed: {score: 0.7}, streaks: {score: 0.6}, consistency: {score: 0.8}};
     const weak = {memory: {score: 0.2}, accuracy: {score: 0.3}, speed: {score: 0.4}, streaks: {score: 0}, consistency: {score: 0.5}};
